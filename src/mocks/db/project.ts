@@ -427,8 +427,8 @@ export function toDetail(record: AuctionRecord): ApiDetail {
  * Скрытие адресов и контактов точек по флагу `hide_points_address_and_contacts`.
  *
  * Поле `location` присваивается отдельной строкой, а не через `location: ...` в литерале:
- * при `exactOptionalPropertyTypes` записать `undefined` в необязательное поле нельзя,
- * и это правильно — «поля нет» и «поле есть со значением undefined» здесь разные вещи.
+ * если у точки его не было, оно не должно появиться со значением `undefined` — в JSON
+ * это разные вещи, и мок обязан отдавать ровно то, что описывает контракт.
  */
 function stripPointContacts(point: ApiRoutePoint): ApiRoutePoint {
   const stripped: ApiRoutePoint = { ...point, contact: { name: '', phone: '' } }

@@ -22,12 +22,12 @@
       "@/*": ["src/*"]
     },
 
-    /* Строгость. noUncheckedIndexedAccess и exactOptionalPropertyTypes включены
-       намеренно: контракт насыщен nullable- и optional-полями, и различие между
-       «поля нет» и «поле есть, но null» здесь смысловое, а не косметическое. */
+    /* Строгость. `noUncheckedIndexedAccess` оставлен намеренно: контракт полон
+       массивов без гарантий длины, и обращение по индексу обязано считаться
+       возможно-пустым. `exactOptionalPropertyTypes` пробовался и снят — обоснование
+       в AI_USAGE.md. */
     "strict": true,
     "noUncheckedIndexedAccess": true,
-    "exactOptionalPropertyTypes": true,
     "noImplicitOverride": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,

@@ -10,8 +10,25 @@ if (!rootElement) {
   throw new Error('Не найден корневой элемент #root — проверьте index.html')
 }
 
-createRoot(rootElement).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+/**
+ * Моки запускаются всегда, а не только в режиме разработки: бэкенда у проекта нет,
+ * и без service worker приложение не показало бы ни одного экрана. Приложение
+ * монтируется только после старта воркера, иначе первые запросы уйдут мимо перехвата.
+ */
+async function startMocking(): Promise<void> {
+  const { worker } = await import('@/mocks/browser')
+
+  await worker.start({
+    serviceWorker: { url: `${import.meta.env.BASE_URL}mockServiceWorker.js` },
+    onUnhandledRequest: 'bypass',
+    quiet: true,
+  })
+}
+
+void startMocking().then(() => {
+  createRoot(rootElement).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+})

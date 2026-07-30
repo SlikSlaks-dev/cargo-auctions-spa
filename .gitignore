@@ -1,0 +1,46 @@
+# deps
+node_modules/
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/releases
+
+# build
+dist/
+dist-ssr/
+build/
+*.local
+
+# test / coverage
+coverage/
+.vitest/
+playwright-report/
+test-results/
+
+# env
+.env
+.env.*
+!.env.example
+
+# logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# editors / OS
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# tooling caches
+.eslintcache
+*.tsbuildinfo
+.turbo/
+
+# Материалы тестового задания от работодателя — не публикуются.
+# Исходный PDF с текстом задания лежит здесь и НЕ должен попадать в репозиторий.
+_private/

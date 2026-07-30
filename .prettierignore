@@ -1,0 +1,8 @@
+node_modules
+dist
+coverage
+_private
+package-lock.json
+docs/openapi.auctions.v0.json
+public/mockServiceWorker.js
+src/shared/contract/generated.ts

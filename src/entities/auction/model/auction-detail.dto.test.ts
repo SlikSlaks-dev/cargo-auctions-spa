@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { components } from '@/shared/contract/generated'
-import type { Assignable, Expect } from '@/test/type-assert'
+import type { Assignable, Expect } from '@/shared/lib/type-assert'
 
 import { auctionDetailResponseSchema, type AuctionDetailDto } from './auction-detail.dto'
 
@@ -11,8 +11,12 @@ export type _DetailAcceptsContract = Expect<
   Assignable<Schemas['AuctionShowResponse'], AuctionDetailDto>
 >
 
-/** Минимальный ответ, проходящий строгий корень: девять обязательных полей. */
-function minimalDetail(): unknown {
+/**
+ * Минимальный ответ, проходящий строгий корень: девять обязательных полей.
+ * Тип возврата — `Record<string, unknown>`, чтобы тесты могли и удалять ключи,
+ * и раскладывать объект без приведений типа.
+ */
+function minimalDetail(): Record<string, unknown> {
   return {
     main: {},
     organizer: {},
@@ -45,7 +49,7 @@ describe('разбор детальной: строгий корень', () => {
     ] as const
 
     for (const field of required) {
-      const payload = minimalDetail() as Record<string, unknown>
+      const payload = minimalDetail()
       delete payload[field]
       const result = auctionDetailResponseSchema.safeParse(payload)
       expect(result.success, `поле ${field} должно быть обязательным`).toBe(false)
@@ -71,7 +75,7 @@ describe('разбор детальной: дублирование hide_bets_hi
     // Контракт объявляет его дважды и не задаёт приоритет. Разбор сохраняет оба
     // значения как есть; правило «скрываем, если истинно хотя бы одно» — в маппере.
     const parsed = auctionDetailResponseSchema.parse({
-      ...(minimalDetail() as object),
+      ...minimalDetail(),
       hide_bets_history: false,
       trading: { hide_bets_history: true },
     })
@@ -84,7 +88,7 @@ describe('разбор детальной: дублирование hide_bets_hi
 describe('разбор детальной: ценовой блок', () => {
   it('все двенадцать nullable-полей допускают null одновременно', () => {
     const parsed = auctionDetailResponseSchema.parse({
-      ...(minimalDetail() as object),
+      ...minimalDetail(),
       trading: {
         price: {
           start: null,
@@ -116,7 +120,7 @@ describe('разбор детальной: маршрут и груз', () => {
     // Приведение к числам — задача маппера: на уровне разбора важно не потерять,
     // что именно прислал бэкенд.
     const parsed = auctionDetailResponseSchema.parse({
-      ...(minimalDetail() as object),
+      ...minimalDetail(),
       routes: [
         {
           row_num: 1,
@@ -132,7 +136,7 @@ describe('разбор детальной: маршрут и груз', () => {
 
   it('незнакомый тип операции сводится к Unknown', () => {
     const parsed = auctionDetailResponseSchema.parse({
-      ...(minimalDetail() as object),
+      ...minimalDetail(),
       routes: [{ row_num: 1, op_type: 'Transshipment' }],
     })
 
@@ -141,7 +145,7 @@ describe('разбор детальной: маршрут и груз', () => {
 
   it('цена груза — строка, а валюта в cargo — число', () => {
     const parsed = auctionDetailResponseSchema.parse({
-      ...(minimalDetail() as object),
+      ...minimalDetail(),
       cargo: { price: '150000', currency: 643 },
       payment: { currency_code: '643' },
     })
@@ -155,7 +159,7 @@ describe('разбор детальной: маршрут и груз', () => {
 describe('разбор детальной: контакты', () => {
   it('все поля контакта допускают null', () => {
     const parsed = auctionDetailResponseSchema.parse({
-      ...(minimalDetail() as object),
+      ...minimalDetail(),
       contacts: [{ name: null, phone: null, work_phone: null, uid: null, email: null }],
     })
 
@@ -177,7 +181,7 @@ describe('разбор детальной: контакты', () => {
 describe('разбор детальной: параметры торгов', () => {
   it('недокументированные настройки принимаются как nullable-числа', () => {
     const parsed = auctionDetailResponseSchema.parse({
-      ...(minimalDetail() as object),
+      ...minimalDetail(),
       trading: {
         settings: {
           prolong_after_bet: 10,
@@ -195,7 +199,7 @@ describe('разбор детальной: параметры торгов', () 
 
   it('delay_type допускает null, потому что сам enum объявлен nullable', () => {
     const parsed = auctionDetailResponseSchema.parse({
-      ...(minimalDetail() as object),
+      ...minimalDetail(),
       payment: { delay: 30, delay_type: null },
     })
 
@@ -209,7 +213,7 @@ describe('разбор детальной: nullable, объявленный на
     // `nullable: true` стоит на самой схеме `CarRequirements`. По виду поля это
     // незаметно — поймано утверждением о типах, а не чтением схемы.
     const parsed = auctionDetailResponseSchema.parse({
-      ...(minimalDetail() as object),
+      ...minimalDetail(),
       cargo: { car: null },
     })
     expect(parsed.cargo.car).toBeNull()
@@ -217,7 +221,7 @@ describe('разбор детальной: nullable, объявленный на
 
   it('cargo.car при наличии разбирает nullable-габариты', () => {
     const parsed = auctionDetailResponseSchema.parse({
-      ...(minimalDetail() as object),
+      ...minimalDetail(),
       cargo: {
         car: { type: 'Тягач', weight: 20, volume: null, width: null, length: null, height: null },
       },

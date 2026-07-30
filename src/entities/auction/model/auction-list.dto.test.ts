@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { components } from '@/shared/contract/generated'
-import type { Assignable, Expect } from '@/test/type-assert'
+import type { Assignable, Expect } from '@/shared/lib/type-assert'
 
 import {
   auctionListItemSchema,

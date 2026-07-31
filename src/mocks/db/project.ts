@@ -125,6 +125,23 @@ export function tradingStatusOf(record: AuctionRecord): TradingStatus {
   return 'Leading'
 }
 
+/**
+ * Можно ли поставить ставку.
+ *
+ * Флага в записи мало: он говорит «организатор разрешил», а не «торги идут». Аукцион
+ * со статусом «Завершён» или с истёкшим временем окончания обязан отдавать
+ * `can_set_bet = false`, иначе мок сам себе противоречит — интерфейс честно рисует
+ * кнопку «Сделать ставку» рядом с надписью «Торги завершены».
+ *
+ * Та же функция сторожит `placeBet`: если проверка расходится с ответом, форма
+ * открывается там, где мутация всё равно вернёт 422.
+ */
+export function canSetBetOf(record: AuctionRecord, now: Date = new Date()): boolean {
+  if (!record.flags.canSetBet) return false
+  if (record.status !== 'Auction') return false
+  return Date.parse(record.stopTime) > now.getTime()
+}
+
 function pricePerKm(record: AuctionRecord): number {
   const currentNoVat = noVat(record.price.current)
   const distance = record.cargo.distanceKm
@@ -239,7 +256,7 @@ export function toListItem(record: AuctionRecord): ApiListItem {
       start_time: record.startTime,
       stop_time: record.stopTime,
       bid_measurement_type: record.bidMeasurementType,
-      can_set_bet: record.flags.canSetBet,
+      can_set_bet: canSetBetOf(record),
       allow_counter_bets: record.flags.allowCounterBets,
       hide_points_address_and_contacts: record.flags.hidePointsAddressAndContacts,
       direction: record.direction,
@@ -260,7 +277,9 @@ export function toListItem(record: AuctionRecord): ApiListItem {
       your: own === null ? null : { bet: true, last_bet: noVat(own.priceWithVat) },
       red_bet_with_vat: false,
       red_bet_no_vat: false,
-      is_last_bet_with_vat: true,
+      // В `last_bet` уходит сумма без НДС, значит флаг обязан говорить именно это:
+      // иначе интерфейс подпишет цену не той базой, опираясь на поле контракта.
+      is_last_bet_with_vat: false,
     },
     payment: {
       form: record.payment.form,
@@ -361,7 +380,7 @@ export function toDetail(record: AuctionRecord): ApiDetail {
       start_time: record.startTime,
       stop_time: record.stopTime,
       bid_measurement_type: record.bidMeasurementType ?? 'Unknown',
-      can_set_bet: record.flags.canSetBet,
+      can_set_bet: canSetBetOf(record),
       allow_counter_bets: record.flags.allowCounterBets,
       hide_bets_history: record.flags.hideBetsHistory,
       hide_places: record.flags.hidePlaces,
@@ -369,7 +388,9 @@ export function toDetail(record: AuctionRecord): ApiDetail {
       hide_points_address_and_contacts: record.flags.hidePointsAddressAndContacts,
       is_bidder: ownBets(record).length > 0,
       is_favorite: record.flags.isFavorite,
-      is_last_bet_with_vat: own === null ? null : true,
+      // `last_bet` ниже отдаётся без НДС, `last_bet_with_vat` — с ним. Флаг описывает
+      // именно первое поле; `null`, когда своей ставки нет и описывать нечего.
+      is_last_bet_with_vat: own === null ? null : false,
       red_bet_with_vat: false,
       red_bet_no_vat: false,
       send_deal_before_load: record.flags.sendDealBeforeLoad,

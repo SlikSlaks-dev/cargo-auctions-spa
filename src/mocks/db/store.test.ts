@@ -164,6 +164,18 @@ describe('валидация: ответ 422 по правилам ставки'
     expect(outcome.violations[0]?.code).toBe('bets_forbidden')
   })
 
+  it('завершённые торги не принимают ставку, даже если флаг разрешает', () => {
+    // Согласованность набора: `can_set_bet` считается от статуса и времени окончания,
+    // и та же проверка стоит в мутации. Иначе форма открывалась бы там,
+    // где ставка всё равно не пройдёт.
+    const outcome = placeBet(SCENARIO.finishedUserWon, 300_000, NOW)
+
+    expect(outcome.kind).toBe('invalid')
+    if (outcome.kind !== 'invalid') return
+    expect(outcome.violations[0]?.code).toBe('bets_forbidden')
+    expect(toDetail(record(SCENARIO.finishedUserWon)).trading.can_set_bet).toBe(false)
+  })
+
   it('отклонённая ставка не меняет состояние', () => {
     const priceBefore = record(SCENARIO.upUserLeading).price.current
     const betsBefore = record(SCENARIO.upUserLeading).bets.length

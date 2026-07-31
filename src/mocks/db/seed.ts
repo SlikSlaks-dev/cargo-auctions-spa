@@ -167,6 +167,52 @@ type AuctionOverrides = Partial<Omit<AuctionRecord, 'flags' | 'price' | 'cargo'>
   cargo?: Partial<AuctionRecord['cargo']>
 }
 
+/**
+ * Согласование времени торгов со статусом.
+ *
+ * Время и статус выбираются независимо — случайно и через `overrides`, — и без этой
+ * правки набор получается противоречивым: аукцион со статусом «Идут торги», у которого
+ * время окончания уже прошло. Такие записи ломают не вид, а смысл: `can_set_bet`
+ * считается от статуса и времени, и проверяющий видит кнопку «Сделать ставку» рядом
+ * с надписью «Торги завершены».
+ *
+ * Правило простое: «Идут торги» — начались в прошлом, кончаются в будущем;
+ * «Планирование» — ещё не начались; всё остальное уже закончилось. Явно заданные
+ * в сценарии времена не трогаются: сценарий знает, что делает.
+ */
+function alignTimesToStatus(
+  record: AuctionRecord,
+  random: Random,
+  now: Date,
+  overrides: AuctionOverrides,
+): AuctionRecord {
+  if (overrides.startTime !== undefined || overrides.stopTime !== undefined) return record
+
+  if (record.status === 'Auction') {
+    return {
+      ...record,
+      startTime: hoursFrom(now, -random.int(1, 48)),
+      stopTime: hoursFrom(now, random.int(1, 72)),
+    }
+  }
+
+  if (record.status === 'Planning') {
+    const startOffset = random.int(2, 24)
+    return {
+      ...record,
+      startTime: hoursFrom(now, startOffset),
+      stopTime: hoursFrom(now, startOffset + random.int(6, 72)),
+    }
+  }
+
+  const stopOffset = -random.int(1, 72)
+  return {
+    ...record,
+    startTime: hoursFrom(now, stopOffset - random.int(6, 72)),
+    stopTime: hoursFrom(now, stopOffset),
+  }
+}
+
 function makeAuction(
   random: Random,
   now: Date,
@@ -349,13 +395,15 @@ function makeAuction(
     failure: null,
   }
 
-  return {
+  const merged: AuctionRecord = {
     ...base,
     ...overrides,
     flags: { ...base.flags, ...overrides.flags },
     price: { ...base.price, ...overrides.price },
     cargo: { ...base.cargo, ...overrides.cargo },
   }
+
+  return alignTimesToStatus(merged, random, now, overrides)
 }
 
 /** Добавляет ставки так, чтобы текущая цена соответствовала лучшей из них. */

@@ -1,6 +1,6 @@
 import { checkBetPrice, BET_VIOLATION_MESSAGE } from '@/shared/contract/bet-rules'
 
-import { betBoundsOf } from './project'
+import { betBoundsOf, canSetBetOf } from './project'
 import { buildAuctions, CURRENT_USER_PARTICIPANT } from './seed'
 import type { AuctionRecord, BetRecord } from './model'
 
@@ -77,7 +77,9 @@ export function placeBet(
   if (record.failure === 'not-found') return { kind: 'not-found' }
   if (record.failure === 'unavailable') return { kind: 'unavailable' }
 
-  if (!record.flags.canSetBet) {
+  // Та же проверка, что уходит в ответ: иначе форма открывалась бы там,
+  // где мутация всё равно вернёт 422, и наоборот.
+  if (!canSetBetOf(record, now)) {
     return {
       kind: 'invalid',
       violations: [

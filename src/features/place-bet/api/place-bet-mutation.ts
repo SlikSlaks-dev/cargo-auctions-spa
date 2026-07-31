@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 import { auctionKeys } from '@/entities/auction/api/auction-queries'
 import { betKeys } from '@/entities/bet/api/bet-queries'
-import { apiFetch } from '@/shared/api/http'
+import { ApiError, apiFetch } from '@/shared/api/http'
 
 /**
  * Установка ставки.
@@ -40,6 +40,22 @@ export function usePlaceBetMutation(auctionUuid: string) {
         queryClient.invalidateQueries({ queryKey: auctionKeys.detail(auctionUuid) }),
         queryClient.invalidateQueries({ queryKey: [...betKeys.all, auctionUuid] }),
       ])
+    },
+
+    /**
+     * 422 — это сообщение о том, что сервер судил по состоянию, которого клиент
+     * не видел: чаще всего цену успели перебить, пока форма была открыта.
+     *
+     * Детальную приходится перечитывать здесь же. Границы цены и подсказка под полем
+     * берутся из её кеша, а он инвалидируется только после успеха, — без этого форма
+     * продолжала советовать «ближайшую допустимую» цену, которую сервер уже отвергает,
+     * и пользователь застревал: правка поля возвращала ту же устаревшую подсказку,
+     * а `refetchOnWindowFocus` выключен, так что сам по себе кеш не обновился бы.
+     */
+    onError: async (error) => {
+      if (error instanceof ApiError && error.isValidation) {
+        await queryClient.invalidateQueries({ queryKey: auctionKeys.detail(auctionUuid) })
+      }
     },
   })
 }

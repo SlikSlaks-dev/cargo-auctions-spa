@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { auctionListSearchSchema, resolveListSearch } from './search-params'
+import { auctionListSearchSchema, resolveListSearch, toPageParam } from './search-params'
 
 function parse(search: Record<string, unknown>) {
   return auctionListSearchSchema.parse(search)
@@ -9,6 +9,19 @@ function parse(search: Record<string, unknown>) {
 function paginate(search: Record<string, unknown>) {
   return resolveListSearch(parse(search))
 }
+
+describe('номер страницы в адресе', () => {
+  it('первая страница из ссылки убирается', () => {
+    // Иначе достаточно сходить на вторую страницу и вернуться, чтобы `?page=1`
+    // осел в адресе навсегда — при том что показывает он то же, что чистый `/auctions`.
+    expect(toPageParam(1)).toBeUndefined()
+  })
+
+  it('остальные страницы остаются', () => {
+    expect(toPageParam(2)).toBe(2)
+    expect(toPageParam(7)).toBe(7)
+  })
+})
 
 describe('разбор search-параметров списка: пагинация', () => {
   it('пустой адрес даёт значения по умолчанию', () => {

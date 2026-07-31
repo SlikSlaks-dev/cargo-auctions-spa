@@ -46,3 +46,15 @@ export function resolveListSearch(search: AuctionListSearch): { page: number; pe
     perPage: search.perPage ?? DEFAULTS.perPage,
   }
 }
+
+/**
+ * Номер страницы в том виде, в каком он кладётся в адрес.
+ *
+ * Первая страница — значение по умолчанию, и в ссылке ему делать нечего: роутер вычищает
+ * ключи, пришедшие с `undefined`. Иначе достаточно было сходить на вторую страницу
+ * и вернуться, чтобы в адресе навсегда осел `?page=1`, — ссылка на список переставала
+ * быть короткой, хотя показывает ровно то же, что и чистый `/auctions`.
+ */
+export function toPageParam(page: number): number | undefined {
+  return page === DEFAULTS.page ? undefined : page
+}

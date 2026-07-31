@@ -18,7 +18,7 @@ import { QueryError } from '@/shared/ui/query-error'
 import { StateMessage } from '@/shared/ui/state-message'
 import { AuctionFilters, FiltersTrigger } from '@/widgets/auction-filters/ui/auction-filters'
 
-import { resolveListSearch } from '../model/search-params'
+import { resolveListSearch, toPageParam } from '../model/search-params'
 
 const route = getRouteApi('/auctions')
 
@@ -84,7 +84,7 @@ export function AuctionListPage() {
   }
 
   const goToPage = (next: number) => {
-    void navigate({ search: (prev) => ({ ...prev, page: next }) })
+    void navigate({ search: (prev) => ({ ...prev, page: toPageParam(next) }) })
   }
 
   const activeCount = countActiveFilters(filters)

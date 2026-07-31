@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import { CURRENT_USER } from '../config'
 
-import { toBetItems, toDetail, toListItem, tradingStatusOf } from './project'
+import { isBidderOf, toBetItems, toDetail, toListItem, tradingStatusOf } from './project'
 import { SCENARIO } from './seed'
 import { findRecord, placeBet, resetStore } from './store'
 
@@ -128,6 +128,20 @@ describe('пересчёт мест и торговых статусов', () =>
     expect(toListItem(auction).trading?.your).toBeNull()
   })
 
+  it('признак участия одинаков в проекции и в отборе', () => {
+    // Расхождение здесь означало бы карточку «участвую», которой нет в выборке
+    // по фильтру «Я участвую в торгах».
+    for (const uuid of [
+      SCENARIO.upUserLeading,
+      SCENARIO.fixPriceNoBets,
+      SCENARIO.withRejectedBets,
+      SCENARIO.finishedUserWon,
+    ]) {
+      const auction = record(uuid)
+      expect(toListItem(auction).trading?.is_bidder).toBe(isBidderOf(auction))
+      expect(toDetail(auction).trading.is_bidder).toBe(isBidderOf(auction))
+    }
+  })
 })
 
 describe('валидация: ответ 422 по правилам ставки', () => {

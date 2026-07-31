@@ -102,6 +102,22 @@ function ownBets(record: AuctionRecord): BetRecord[] {
   return record.bets.filter((bet) => bet.participant.subscriberId === CURRENT_USER.subscriberId)
 }
 
+/**
+ * Участвует ли текущий пользователь в торгах.
+ *
+ * Вынесено отдельно, потому что признак нужен и проекциям, и фильтру `is_bidder`.
+ * Пока это были два независимых выражения, они расходились: проекция считала участием
+ * любую свою ставку, а фильтр — только неотменённую. Аукцион, где единственная ставка
+ * пользователя отменена, показывал «участвую» на карточке и не попадал в выборку
+ * по тому же признаку.
+ *
+ * Принято, что отменённая ставка участием остаётся: она была подана, и в истории
+ * с `?all=true` она видна.
+ */
+export function isBidderOf(record: AuctionRecord): boolean {
+  return ownBets(record).length > 0
+}
+
 function ownActiveBet(record: AuctionRecord): BetRecord | null {
   const own = activeBets(record).filter(
     (bet) => bet.participant.subscriberId === CURRENT_USER.subscriberId,
@@ -261,7 +277,7 @@ export function toListItem(record: AuctionRecord): ApiListItem {
       hide_points_address_and_contacts: record.flags.hidePointsAddressAndContacts,
       direction: record.direction,
       comment: record.comment,
-      is_bidder: ownBets(record).length > 0,
+      is_bidder: isBidderOf(record),
       is_available: record.flags.isAvailable,
       is_accredited: record.flags.isAccredited,
       is_favorite: record.flags.isFavorite,
@@ -400,7 +416,7 @@ export function toDetail(record: AuctionRecord): ApiDetail {
       hide_places: record.flags.hidePlaces,
       no_view_cargo_price: record.flags.noViewCargoPrice,
       hide_points_address_and_contacts: record.flags.hidePointsAddressAndContacts,
-      is_bidder: ownBets(record).length > 0,
+      is_bidder: isBidderOf(record),
       is_favorite: record.flags.isFavorite,
       // `last_bet` ниже отдаётся без НДС, `last_bet_with_vat` — с ним. Флаг описывает
       // именно первое поле; `null`, когда своей ставки нет и описывать нечего.

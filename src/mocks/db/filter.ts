@@ -3,7 +3,7 @@ import { codeToAuctionStatus, codeToTradingStatus } from '@/shared/contract/enum
 import { PAGINATION } from '../config'
 import type { ApiListMeta, AuctionRecord } from './model'
 import type { ListQuery } from './request'
-import { pricePerKmOf, tradingStatusOf } from './project'
+import { isBidderOf, pricePerKmOf, tradingStatusOf } from './project'
 
 /**
  * Отбор, сортировка и пагинация списка — то, что в настоящем API делает база.
@@ -138,9 +138,10 @@ function matches(record: AuctionRecord, query: ListQuery): boolean {
   if (query.is_favorite !== undefined && record.flags.isFavorite !== query.is_favorite) {
     return false
   }
-  if (query.is_bidder !== undefined) {
-    const isBidder = tradingStatusOf(record) !== 'NotParticipating'
-    if (isBidder !== query.is_bidder) return false
+  // Тот же признак, что уходит в ответ: считается одной функцией, иначе отбор
+  // и выдача разъезжаются на аукционах, где своя ставка отменена.
+  if (query.is_bidder !== undefined && isBidderOf(record) !== query.is_bidder) {
+    return false
   }
   if (
     query.is_international_shipment !== undefined &&

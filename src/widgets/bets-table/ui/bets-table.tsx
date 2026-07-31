@@ -3,13 +3,12 @@ import { useMemo, useState } from 'react'
 
 import { auctionBetsQuery } from '@/entities/bet/api/bet-queries'
 import { toBetListVm, type BetVm } from '@/entities/bet/model/bet.vm'
-import { ApiError, ContractError } from '@/shared/api/http'
 import { cn } from '@/shared/lib/cn'
 import { EM_DASH, formatDateTime, formatMoney, formatText } from '@/shared/lib/format'
 import { Badge } from '@/shared/ui/badge'
-import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
 import { Checkbox } from '@/shared/ui/checkbox'
+import { QueryError } from '@/shared/ui/query-error'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { StateMessage } from '@/shared/ui/state-message'
 
@@ -149,35 +148,15 @@ export function BetsTable({
   }
 
   if (betsQuery.isError) {
-    const { error } = betsQuery
-    const brokenContract = error instanceof ContractError
-    const unavailable = error instanceof ApiError && error.status === 503
-
     return (
       <Card title="Ставки" action={toggle}>
-        <StateMessage
-          tone="danger"
-          title={
-            unavailable
-              ? 'Сервис временно недоступен'
-              : brokenContract
-                ? 'Ответ сервиса не соответствует контракту'
-                : 'Не удалось загрузить ставки'
-          }
-          description={brokenContract ? undefined : error.message}
+        <QueryError
+          error={betsQuery.error}
+          subject="ставки"
           className="border-0 py-6"
-          action={
-            brokenContract ? undefined : (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  void betsQuery.refetch()
-                }}
-              >
-                Повторить
-              </Button>
-            )
-          }
+          onRetry={() => {
+            void betsQuery.refetch()
+          }}
         />
       </Card>
     )
@@ -219,6 +198,10 @@ export function BetsTable({
       {/* Таблица шире узкого экрана: прокрутка внутри блока, а не всей страницы. */}
       <div className="overflow-x-auto">
         <table className="w-full border-t border-slate-100">
+          {/* Подпись таблицы: скринридер объявляет, что именно перечислено ниже. */}
+          <caption className="sr-only">
+            Ставки перевозчиков по аукциону, отсортированные по месту в рейтинге
+          </caption>
           <thead>
             <tr className="text-left text-xs text-slate-500">
               {!hidePlaces && <th className="px-3 py-2 font-medium">Место</th>}

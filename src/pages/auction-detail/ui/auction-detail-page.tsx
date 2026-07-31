@@ -4,14 +4,13 @@ import { useMemo } from 'react'
 
 import { auctionDetailQuery } from '@/entities/auction/api/auction-queries'
 import { toAuctionDetailVm } from '@/entities/auction/model/auction-detail.vm'
-import { ApiError, ContractError } from '@/shared/api/http'
 import { formatDateTime, formatText, formatTimeLeft } from '@/shared/lib/format'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { buttonClassName } from '@/shared/ui/button-class'
 import { Card } from '@/shared/ui/card'
+import { QueryError } from '@/shared/ui/query-error'
 import { Skeleton } from '@/shared/ui/skeleton'
-import { StateMessage } from '@/shared/ui/state-message'
 import { AuctionSummary } from '@/widgets/auction-summary/ui/auction-summary'
 import { BetsTable } from '@/widgets/bets-table/ui/bets-table'
 
@@ -61,42 +60,18 @@ export function AuctionDetailPage() {
   if (isPending) return <DetailSkeleton />
 
   if (isError) {
-    const notFound = error instanceof ApiError && error.isNotFound
-    const unavailable = error instanceof ApiError && error.status === 503
-    const brokenContract = error instanceof ContractError
-
     return (
-      <StateMessage
-        tone="danger"
-        title={
-          notFound
-            ? 'Аукцион не найден'
-            : unavailable
-              ? 'Сервис временно недоступен'
-              : brokenContract
-                ? 'Ответ сервиса не соответствует контракту'
-                : 'Не удалось загрузить аукцион'
-        }
-        description={
-          brokenContract
-            ? 'Данные пришли в неожиданном формате. Повтор запроса не поможет — нужна проверка на стороне сервиса.'
-            : error.message
-        }
-        action={
-          notFound || brokenContract ? (
-            <Link to="/auctions" className={buttonClassName({ variant: 'secondary' })}>
-              К списку
-            </Link>
-          ) : (
-            <Button
-              variant="secondary"
-              onClick={() => {
-                void refetch()
-              }}
-            >
-              Повторить
-            </Button>
-          )
+      <QueryError
+        error={error}
+        subject="аукцион"
+        notFoundTitle="Аукцион не найден"
+        onRetry={() => {
+          void refetch()
+        }}
+        fallbackAction={
+          <Link to="/auctions" className={buttonClassName({ variant: 'secondary' })}>
+            К списку
+          </Link>
         }
       />
     )

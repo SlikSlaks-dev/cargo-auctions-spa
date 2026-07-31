@@ -23,6 +23,7 @@ export type PlaceBetOutcome =
   | { kind: 'accepted'; bet: BetRecord }
   | { kind: 'not-found' }
   | { kind: 'unavailable' }
+  | { kind: 'unauthorized' }
   | { kind: 'invalid'; violations: ValidationViolation[] }
 
 let records: AuctionRecord[] = []
@@ -75,6 +76,7 @@ export function placeBet(
 
   if (record === undefined) return { kind: 'not-found' }
   if (record.failure === 'not-found') return { kind: 'not-found' }
+  if (record.failure === 'unauthorized') return { kind: 'unauthorized' }
   if (record.failure === 'unavailable') return { kind: 'unavailable' }
 
   // Та же проверка, что уходит в ответ: иначе форма открывалась бы там,

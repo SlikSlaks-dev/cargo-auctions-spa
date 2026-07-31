@@ -40,6 +40,7 @@ export const SCENARIO = {
   finishedUserWon: scenarioUuid(13),
   alwaysNotFound: scenarioUuid(14),
   alwaysUnavailable: scenarioUuid(15),
+  alwaysUnauthorized: scenarioUuid(64),
 } as const
 
 const OTHER_PARTICIPANTS: readonly Participant[] = [
@@ -613,6 +614,11 @@ export function buildAuctions(now: Date): AuctionRecord[] {
   // 14 и 15. Демонстрация состояний ошибок на предсказуемых адресах.
   auctions.push(makeAuction(random, now, 14, { failure: 'not-found' }))
   auctions.push(makeAuction(random, now, 15, { failure: 'unavailable' }))
+
+  // 64. Недействительный токен. Контракт объявляет 401 у всех эндпоинтов, хотя
+  // `securitySchemes` в схеме нет; без такого сценария состояние «требуется вход»
+  // невозможно ни увидеть, ни проверить.
+  auctions.push(makeAuction(random, now, 64, { failure: 'unauthorized' }))
 
   // Наполнение для пагинации и фильтров.
   for (let index = 16; index <= 63; index += 1) {

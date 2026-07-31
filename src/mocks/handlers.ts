@@ -39,6 +39,20 @@ function notFound() {
   return problem(404, 'not_found', 'Ресурс не найден', 'Аукцион не найден или недоступен')
 }
 
+/**
+ * 401. Контракт объявляет его у всех эндпоинтов («недействителен Bearer-токен»),
+ * хотя `securitySchemes` в схеме нет. Мок отдаёт его на одном предсказуемом адресе,
+ * чтобы состояние «требуется вход» можно было увидеть, а не только описать.
+ */
+function unauthorized() {
+  return problem(
+    401,
+    'unauthorized',
+    'Требуется авторизация',
+    'Токен доступа недействителен или истёк',
+  )
+}
+
 function unavailable() {
   return problem(
     503,
@@ -103,6 +117,7 @@ export const handlers = [
     const record = typeof auctionUuid === 'string' ? findRecord(auctionUuid) : undefined
 
     if (record === undefined || record.failure === 'not-found') return notFound()
+    if (record.failure === 'unauthorized') return unauthorized()
     if (record.failure === 'unavailable') return unavailable()
 
     return HttpResponse.json(toDetail(record))
@@ -115,6 +130,7 @@ export const handlers = [
     const record = typeof auctionUuid === 'string' ? findRecord(auctionUuid) : undefined
 
     if (record === undefined || record.failure === 'not-found') return notFound()
+    if (record.failure === 'unauthorized') return unauthorized()
     if (record.failure === 'unavailable') return unavailable()
 
     // `all=true` — «вернуть все ставки, в том числе отменённые». По умолчанию
@@ -149,6 +165,8 @@ export const handlers = [
     switch (outcome.kind) {
       case 'not-found':
         return notFound()
+      case 'unauthorized':
+        return unauthorized()
       case 'unavailable':
         return unavailable()
       case 'invalid':

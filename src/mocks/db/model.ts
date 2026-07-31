@@ -74,7 +74,7 @@ export type MutablePrice = {
 }
 
 /** Как эндпоинт должен вести себя вместо возврата данных. */
-export type FailureMode = 'not-found' | 'unavailable'
+export type FailureMode = 'not-found' | 'unavailable' | 'unauthorized'
 
 export type AuctionRecord = {
   id: number

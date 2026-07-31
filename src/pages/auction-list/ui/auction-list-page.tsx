@@ -13,8 +13,8 @@ import {
 import { toAuctionListItemVm } from '@/entities/auction/model/auction-list.vm'
 import { AuctionCard } from '@/entities/auction/ui/auction-card'
 import { AuctionCardSkeleton } from '@/entities/auction/ui/auction-card-skeleton'
-import { ApiError, ContractError } from '@/shared/api/http'
 import { Button } from '@/shared/ui/button'
+import { QueryError } from '@/shared/ui/query-error'
 import { StateMessage } from '@/shared/ui/state-message'
 import { AuctionFilters, FiltersTrigger } from '@/widgets/auction-filters/ui/auction-filters'
 
@@ -101,37 +101,13 @@ export function AuctionListPage() {
       </div>
     )
   } else if (listQuery.isError) {
-    const { error } = listQuery
-    const unavailable = error instanceof ApiError && error.status === 503
-    const brokenContract = error instanceof ContractError
-
     content = (
-      <StateMessage
-        tone="danger"
-        title={
-          unavailable
-            ? 'Сервис временно недоступен'
-            : brokenContract
-              ? 'Ответ сервиса не соответствует контракту'
-              : 'Не удалось загрузить список'
-        }
-        description={
-          brokenContract
-            ? 'Данные пришли в неожиданном формате. Повтор запроса не поможет — нужна проверка на стороне сервиса.'
-            : error.message
-        }
-        action={
-          brokenContract ? undefined : (
-            <Button
-              variant="secondary"
-              onClick={() => {
-                void listQuery.refetch()
-              }}
-            >
-              Повторить
-            </Button>
-          )
-        }
+      <QueryError
+        error={listQuery.error}
+        subject="список аукционов"
+        onRetry={() => {
+          void listQuery.refetch()
+        }}
       />
     )
   } else if (items.length === 0) {

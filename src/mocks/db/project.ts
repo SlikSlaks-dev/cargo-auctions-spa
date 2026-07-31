@@ -265,7 +265,8 @@ export function toListItem(record: AuctionRecord): ApiListItem {
       is_available: record.flags.isAvailable,
       is_accredited: record.flags.isAccredited,
       is_favorite: record.flags.isFavorite,
-      // `oneOf + nullable`: у части аукционов цены нет вовсе — это отдельное состояние карточки.
+      // `oneOf + nullable`: у части аукционов данных торгов нет вовсе — это отдельное
+      // состояние карточки, «неизвестно», и оно не то же самое, что «ставки нет».
       price:
         record.price.current === null
           ? null
@@ -274,7 +275,18 @@ export function toListItem(record: AuctionRecord): ApiListItem {
               current: record.price.current,
               current_no_vat: noVat(record.price.current) ?? 0,
             },
-      your: own === null ? null : { bet: true, last_bet: noVat(own.priceWithVat) },
+      /*
+       * `null` только вместе с отсутствующей ценой: у аукциона нет блока торгов
+       * целиком. Раньше `null` уходил всегда, когда своей ставки нет, и клиент —
+       * правильно трактующий `null` как «сервис не сообщил» — вешал «Ставка
+       * неизвестна» почти на каждую карточку. Хуже того, детальная на тот же
+       * аукцион отвечала `your: { bet: false }` и писала «Вы ещё не делали ставок»:
+       * два экрана противоречили друг другу на одних и тех же данных.
+       */
+      your:
+        record.price.current === null
+          ? null
+          : { bet: own !== null, last_bet: own === null ? null : noVat(own.priceWithVat) },
       red_bet_with_vat: false,
       red_bet_no_vat: false,
       // В `last_bet` уходит сумма без НДС, значит флаг обязан говорить именно это:

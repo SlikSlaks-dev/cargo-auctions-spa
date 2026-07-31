@@ -109,12 +109,25 @@ describe('пересчёт мест и торговых статусов', () =>
     expect(your?.last_bet).toBe(83_333.33)
   })
 
-  it('пользователь без ставок — NotParticipating, а your в списке равен null', () => {
+  it('пользователь без ставок — NotParticipating, но your сообщает «ставки нет»', () => {
+    // `your: null` означает «сервис не сообщил», и это не то же самое, что «ставки нет».
+    // Пока мок отдавал `null` всякий раз, когда своей ставки не было, карточка списка
+    // писала «Ставка неизвестна» почти везде, а детальная на тот же аукцион —
+    // «Вы ещё не делали ставок».
     const auction = record(SCENARIO.fixPriceNoBets)
 
     expect(tradingStatusOf(auction)).toBe('NotParticipating')
+    expect(toListItem(auction).trading?.your).toEqual({ bet: false, last_bet: null })
+  })
+
+  it('без блока торгов your равен null — состояние «неизвестно» сохраняется', () => {
+    // Единственный случай, где `null` уместен: данных торгов нет целиком.
+    const auction = record(SCENARIO.requestWithoutPrice)
+
+    expect(toListItem(auction).trading?.price).toBeNull()
     expect(toListItem(auction).trading?.your).toBeNull()
   })
+
 })
 
 describe('валидация: ответ 422 по правилам ставки', () => {

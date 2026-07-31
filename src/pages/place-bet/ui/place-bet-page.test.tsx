@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 
 import { App } from '@/app/app'
@@ -57,8 +57,33 @@ describe('установка ставки', () => {
     // Требование задания: режим ставки шарится ссылкой, а не живёт в состоянии.
     openBetForm(SCENARIO.upUserLeading)
 
+    // Окно появляется сразу, не дожидаясь страницы под ним, и показывает своё состояние
+    // загрузки — поэтому поле цены ждём отдельно, а не проверяем синхронно следом.
     expect(await screen.findByRole('dialog', { name: 'Ставка по аукциону' })).toBeInTheDocument()
-    expect(priceField()).toBeInTheDocument()
+    expect(await screen.findByLabelText(/Ваша цена/u)).toBeInTheDocument()
+  })
+
+  it('окно не ждёт страницу под собой', async () => {
+    /*
+     * Вложенный маршрут ставки монтируется независимо от того, дорисовалась ли детальная.
+     * Пока состояния загрузки и ошибки возвращались раньше `<Outlet />`, переход из списка
+     * по кнопке «Сделать ставку» показывал скелет чужой страницы вместо окна, а при ошибке
+     * детальной окно не открывалось вовсе.
+     */
+    server.use(
+      http.get('*/api/v1/auctions/:auctionUuid', async () => {
+        await delay(400)
+        return HttpResponse.json(
+          { code: 'service_unavailable', title: 'Недоступно', message: 'Сервис не отвечает' },
+          { status: 503 },
+        )
+      }),
+    )
+
+    openBetForm(SCENARIO.upUserLeading)
+
+    // Окно на месте, хотя данных под ним нет и не будет.
+    expect(await screen.findByRole('dialog', { name: 'Ставка по аукциону' })).toBeInTheDocument()
   })
 
   it('поле предзаполнено ближайшей допустимой ценой', async () => {

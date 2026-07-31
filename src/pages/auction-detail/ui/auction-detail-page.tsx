@@ -57,27 +57,58 @@ export function AuctionDetailPage() {
     void router.navigate({ to: '/auctions' })
   }
 
-  if (isPending) return <DetailSkeleton />
-
-  if (isError) {
+  /**
+   * Тело страницы и модальный слой разведены намеренно.
+   *
+   * Раньше состояния загрузки и ошибки возвращались раньше `<Outlet />`, и вложенный
+   * маршрут ставки просто не монтировался, пока грузилась сама детальная. Из списка это
+   * выглядело так: по кнопке «Сделать ставку» пользователь несколько секунд смотрел
+   * на скелет чужой страницы, и только потом появлялось окно. При ошибке детальной окно
+   * не появлялось вовсе, хотя ссылка на него открыта.
+   *
+   * Окно ставки — самостоятельный слой: у него свой запрос и свои состояния, и от того,
+   * дорисовалась ли страница под ним, оно не зависит.
+   */
+  if (isPending) {
     return (
-      <QueryError
-        error={error}
-        subject="аукцион"
-        notFoundTitle="Аукцион не найден"
-        onRetry={() => {
-          void refetch()
-        }}
-        fallbackAction={
-          <Link to="/auctions" className={buttonClassName({ variant: 'secondary' })}>
-            К списку
-          </Link>
-        }
-      />
+      <>
+        <DetailSkeleton />
+        <Outlet />
+      </>
     )
   }
 
-  if (auction === null) return <DetailSkeleton />
+  // Проверка ошибки строго до проверки на пустые данные: при ошибке данных тоже нет,
+  // и объединение двух веток похоронило бы разбор ошибки под вечным скелетом.
+  if (isError) {
+    return (
+      <>
+        <QueryError
+          error={error}
+          subject="аукцион"
+          notFoundTitle="Аукцион не найден"
+          onRetry={() => {
+            void refetch()
+          }}
+          fallbackAction={
+            <Link to="/auctions" className={buttonClassName({ variant: 'secondary' })}>
+              К списку
+            </Link>
+          }
+        />
+        <Outlet />
+      </>
+    )
+  }
+
+  if (auction === null) {
+    return (
+      <>
+        <DetailSkeleton />
+        <Outlet />
+      </>
+    )
+  }
 
   return (
     <div className="space-y-4">

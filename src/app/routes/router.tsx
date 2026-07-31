@@ -76,7 +76,23 @@ const auctionDetailRoute = createRoute({
    * не отклоняется, поэтому необработанного отказа промиса здесь возникнуть не может.
    */
   loader: ({ context, params }) => {
-    void context.queryClient.prefetchQuery(auctionDetailQuery(params.auctionUuid))
+    const query = auctionDetailQuery(params.auctionUuid)
+
+    /*
+     * Уже отказавший запрос повторно не прогревается.
+     *
+     * `prefetchQuery` пропускает загрузку, пока данные свежие, — но у запроса,
+     * закончившегося ошибкой, данных нет вовсе, и `staleTime` его не сдерживает.
+     * Поэтому каждое наведение на карточку недоступного аукциона отправляло новый
+     * запрос: провести мышью вдоль списка — значит получить столько же отказов,
+     * сколько было карточек.
+     *
+     * Повтор здесь и не нужен: страница сама перезапросит данные при открытии
+     * и сама предложит «Повторить» там, где повтор осмыслен.
+     */
+    if (context.queryClient.getQueryState(query.queryKey)?.status === 'error') return
+
+    void context.queryClient.prefetchQuery(query)
   },
   component: AuctionDetailPage,
 })

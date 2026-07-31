@@ -75,6 +75,25 @@ export function formatVolume(cubicMeters: number | null | undefined): string {
   return `${decimalFormat.format(cubicMeters)}${NBSP}м³`
 }
 
+/**
+ * Габариты одной строкой: «13,6 × 2,45 × 2,7 м». Показываются, только если задан
+ * хотя бы один размер; отсутствующие заменяются прочерком внутри строки, потому что
+ * «длина не задана» и «длина ноль» — разные вещи, а порядок размеров фиксирован.
+ */
+export function formatDimensions(
+  length: number | null | undefined,
+  width: number | null | undefined,
+  height: number | null | undefined,
+): string {
+  const parts = [length, width, height]
+  if (parts.every((part) => part == null || !Number.isFinite(part))) return EM_DASH
+
+  const rendered = parts.map((part) =>
+    part == null || !Number.isFinite(part) ? EM_DASH : decimalFormat.format(part),
+  )
+  return `${rendered.join(' × ')}${NBSP}м`
+}
+
 export function formatDistance(km: number | null | undefined): string {
   if (km == null || !Number.isFinite(km) || km === 0) return EM_DASH
   return `${moneyFormat.format(km)}${NBSP}км`

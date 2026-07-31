@@ -13,6 +13,7 @@ import { Card } from '@/shared/ui/card'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { StateMessage } from '@/shared/ui/state-message'
 import { AuctionSummary } from '@/widgets/auction-summary/ui/auction-summary'
+import { BetsTable } from '@/widgets/bets-table/ui/bets-table'
 
 /**
  * Детальная страница аукциона.
@@ -147,6 +148,17 @@ export function AuctionDetailPage() {
       </div>
 
       <AuctionSummary auction={auction} />
+
+      {/*
+        Ставки — отдельный запрос и отдельное состояние загрузки, поэтому блок стоит
+        рядом со сводкой, а не внутри неё: сводка уже отрисована, пока история грузится.
+      */}
+      <BetsTable
+        auctionUuid={auctionUuid}
+        hideBetsHistory={auction.restrictions.hideBetsHistory}
+        hidePlaces={auction.restrictions.hidePlaces}
+        currencyCode={auction.payment.currencyCode}
+      />
 
       {/* Точка монтирования вложенного маршрута установки ставки. */}
       <Outlet />

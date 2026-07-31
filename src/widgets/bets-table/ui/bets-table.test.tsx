@@ -101,4 +101,19 @@ describe('история ставок', () => {
       within(betsBlock()).queryByRole('columnheader', { name: 'Место' }),
     ).not.toBeInTheDocument()
   })
+
+  it('признак победителя переживает скрытие мест', async () => {
+    /*
+     * Место в рейтинге и признак победителя — два независимых требования задания.
+     * Пока бейдж «Победитель» жил внутри ячейки места, он исчезал вместе с колонкой
+     * при `hide_places`, то есть скрытие одного поля молча уносило другое.
+     */
+    openAuction(SCENARIO.placesHiddenWinnerDecided)
+
+    expect(await screen.findByText(/места скрыты организатором/u)).toBeInTheDocument()
+    expect(
+      within(betsBlock()).queryByRole('columnheader', { name: 'Место' }),
+    ).not.toBeInTheDocument()
+    expect(within(betsBlock()).getByText('Победитель')).toBeInTheDocument()
+  })
 })

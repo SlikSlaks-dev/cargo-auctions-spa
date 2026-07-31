@@ -46,14 +46,7 @@ function BetRow({
   return (
     <tr className={cn('border-t border-slate-100', bet.isRejected && 'text-slate-400')}>
       {!hidePlaces && (
-        <td className="tabular px-3 py-2 text-sm">
-          {bet.place === null ? EM_DASH : bet.place}
-          {bet.isWin && (
-            <Badge tone="success" className="ml-2">
-              Победитель
-            </Badge>
-          )}
-        </td>
+        <td className="tabular px-3 py-2 text-sm">{bet.place === null ? EM_DASH : bet.place}</td>
       )}
       <td className="px-3 py-2 text-sm">
         <span className={cn(!bet.isRejected && 'text-slate-900')}>
@@ -77,6 +70,12 @@ function BetRow({
       <td className="tabular hidden px-3 py-2 text-sm text-slate-500 md:table-cell">
         {formatDateTime(bet.createdAt)}
       </td>
+      {/*
+        Состояние ставки, включая признак победителя. Бейдж «Победитель» стоит именно
+        здесь, а не в ячейке места: место скрывается флагом `hide_places` вместе со всей
+        колонкой, и признак победителя исчезал бы вместе с ним — хотя задание требует
+        его отдельным пунктом и от скрытия мест он не зависит.
+      */}
       <td className="px-3 py-2 text-sm">
         {bet.isRejected ? (
           <div className="space-y-1">
@@ -87,6 +86,8 @@ function BetRow({
               <p className="text-xs text-slate-500">{bet.cancelReason}</p>
             )}
           </div>
+        ) : bet.isWin ? (
+          <Badge tone="success">Победитель</Badge>
         ) : (
           <span className="text-slate-400">{EM_DASH}</span>
         )}
@@ -198,9 +199,15 @@ export function BetsTable({
       {/* Таблица шире узкого экрана: прокрутка внутри блока, а не всей страницы. */}
       <div className="overflow-x-auto">
         <table className="w-full border-t border-slate-100">
-          {/* Подпись таблицы: скринридер объявляет, что именно перечислено ниже. */}
+          {/*
+            Подпись таблицы: скринридер объявляет, что именно перечислено ниже.
+            Порядок называется по факту: когда места скрыты, контракт присылает их
+            пустыми, сортировать не по чему, и строки идут по времени подачи.
+          */}
           <caption className="sr-only">
-            Ставки перевозчиков по аукциону, отсортированные по месту в рейтинге
+            {hidePlaces
+              ? 'Ставки перевозчиков по аукциону в порядке подачи: места в рейтинге скрыты организатором'
+              : 'Ставки перевозчиков по аукциону, отсортированные по месту в рейтинге'}
           </caption>
           <thead>
             <tr className="text-left text-xs text-slate-500">

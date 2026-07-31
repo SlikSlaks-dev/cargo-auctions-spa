@@ -41,6 +41,7 @@ export const SCENARIO = {
   alwaysNotFound: scenarioUuid(14),
   alwaysUnavailable: scenarioUuid(15),
   alwaysUnauthorized: scenarioUuid(64),
+  placesHiddenWinnerDecided: scenarioUuid(65),
 } as const
 
 const OTHER_PARTICIPANTS: readonly Participant[] = [
@@ -642,6 +643,41 @@ export function buildAuctions(now: Date): AuctionRecord[] {
 
     auctions.push(withBets(record, bets))
   }
+
+  /*
+   * 65. Скрытые места и уже определённый победитель одновременно.
+   *
+   * Комбинация нужна отдельным случаем: признак победителя и место в рейтинге —
+   * два независимых требования задания, и пока такого аукциона в наборе не было,
+   * проверить их независимость было нечем. Именно на нём видно, что «Победитель»
+   * остаётся виден, когда колонки «Место» нет.
+   *
+   * Добавлен после цикла наполнения, чтобы не сдвигать последовательность генератора
+   * и оставить все предыдущие записи ровно такими же.
+   */
+  auctions.push(
+    withBets(
+      makeAuction(random, now, 65, {
+        aucType: 'Up',
+        status: 'DeterminateWinner',
+        flags: { hidePlaces: true, canSetBet: false },
+      }),
+      [
+        buildBet({
+          id: 14,
+          participant: CURRENT_USER_PARTICIPANT,
+          priceWithVat: 118_000,
+          createdAt: hoursFrom(now, -9),
+        }),
+        buildBet({
+          id: 15,
+          participant: rival2,
+          priceWithVat: 112_000,
+          createdAt: hoursFrom(now, -11),
+        }),
+      ],
+    ),
+  )
 
   return auctions
 }

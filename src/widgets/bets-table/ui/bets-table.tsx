@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { auctionBetsQuery } from '@/entities/bet/api/bet-queries'
 import { toBetListVm, type BetVm } from '@/entities/bet/model/bet.vm'
 import { cn } from '@/shared/lib/cn'
-import { EM_DASH, formatDateTime, formatMoney, formatText } from '@/shared/lib/format'
+import { EM_DASH, formatDateTime, formatMoney, formatText, NBSP } from '@/shared/lib/format'
 import { Badge } from '@/shared/ui/badge'
 import { Card } from '@/shared/ui/card'
 import { Checkbox } from '@/shared/ui/checkbox'
@@ -63,6 +63,14 @@ function BetRow({
       </td>
       <td className="tabular px-3 py-2 text-right text-sm font-medium">
         {formatMoney(bet.priceWithVat, currencyCode)}
+        {/*
+          На узком экране колонка «Без НДС» не помещается и скрыта, но задание требует
+          показывать обе базы. Поэтому сумма без НДС переезжает сюда же второй строкой,
+          а не пропадает вместе с колонкой.
+        */}
+        <span className="block text-xs font-normal text-slate-500 sm:hidden">
+          {formatMoney(bet.priceNoVat, currencyCode)} без{NBSP}НДС
+        </span>
       </td>
       <td className="tabular hidden px-3 py-2 text-right text-sm text-slate-500 sm:table-cell">
         {formatMoney(bet.priceNoVat, currencyCode)}

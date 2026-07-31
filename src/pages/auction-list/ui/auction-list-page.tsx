@@ -90,6 +90,17 @@ export function AuctionListPage() {
   const activeCount = countActiveFilters(filters)
   const meta = listQuery.data?.meta
 
+  /**
+   * Номер страницы берётся из ответа, а не из адреса.
+   *
+   * Сервис вправе зажать выходящий за границы номер и вернуть последнюю страницу —
+   * так делает и мок. Тогда в адресе остаётся `page=99`, а данные пришли с четвёртой,
+   * и пагинация, считающая от адреса, рисует «99 / 4», а «Назад» уводит на 98-ю,
+   * то есть на ту же самую страницу. Источник правды здесь — `meta.current_page`;
+   * адрес участвует, только пока ответа ещё нет.
+   */
+  const currentPage = meta?.current_page ?? page
+
   let content: ReactNode
 
   if (listQuery.isPending) {
@@ -115,14 +126,14 @@ export function AuctionListPage() {
       <StateMessage
         title="Аукционы не найдены"
         description={
-          page > 1
+          currentPage > 1
             ? 'На этой странице ничего нет — возможно, список стал короче.'
             : activeCount > 0
               ? 'По заданным фильтрам ничего не нашлось. Попробуйте снять часть условий.'
               : 'Сейчас нет ни одного аукциона.'
         }
         action={
-          page > 1 ? (
+          currentPage > 1 ? (
             <Button
               variant="secondary"
               onClick={() => {
@@ -162,22 +173,22 @@ export function AuctionListPage() {
             <Button
               variant="secondary"
               size="sm"
-              disabled={page <= 1}
+              disabled={currentPage <= 1}
               onClick={() => {
-                goToPage(page - 1)
+                goToPage(currentPage - 1)
               }}
             >
               Назад
             </Button>
             <span className="tabular text-sm text-slate-600">
-              {page} / {lastPage}
+              {currentPage} / {lastPage}
             </span>
             <Button
               variant="secondary"
               size="sm"
-              disabled={page >= lastPage}
+              disabled={currentPage >= lastPage}
               onClick={() => {
-                goToPage(page + 1)
+                goToPage(currentPage + 1)
               }}
             >
               Вперёд

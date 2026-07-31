@@ -138,6 +138,29 @@ describe('маппер списка: главное действие карто�
   })
 })
 
+describe('маппер списка: база НДС своей ставки', () => {
+  /*
+   * `your.last_bet` контракт отдаёт без НДС, а `price.current` — с НДС. У лидирующего
+   * участника это одна и та же ставка, и без признака базы карточка печатала её рядом
+   * с текущей ценой двумя разными числами.
+   */
+  it('признак базы берётся из trading, а не из your', () => {
+    const vm = mapRaw({
+      trading: { your: { bet: true, last_bet: 70_833 }, is_last_bet_with_vat: false },
+    })
+
+    expect(vm.ownLastBet).toBe(70_833)
+    expect(vm.ownLastBetWithVat).toBe(false)
+  })
+
+  it('без признака база считается неизвестной, а не «без НДС»', () => {
+    // Подписывать сумму денег наугад нельзя: отсутствие поля — это не `false`.
+    expect(
+      mapRaw({ trading: { your: { bet: true, last_bet: 1000 } } }).ownLastBetWithVat,
+    ).toBeNull()
+  })
+})
+
 describe('маппер списка: маршрут и груз', () => {
   it('переносит маршрут, даты и груз целиком', () => {
     const vm = mapRaw({

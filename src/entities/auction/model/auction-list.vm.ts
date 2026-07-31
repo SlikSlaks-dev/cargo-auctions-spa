@@ -74,6 +74,16 @@ export type AuctionListItemVm = {
   /** `null` — контракт не сказал, есть ли своя ставка: блок `your` может отсутствовать. */
   hasOwnBet: boolean | null
   ownLastBet: number | null
+  /**
+   * Включает ли `ownLastBet` НДС. Отдельное поле контракта `is_last_bet_with_vat`,
+   * и оно живёт не в `your`, а рядом, в самом `trading`. `null` — база неизвестна.
+   *
+   * Без него карточка печатала сумму своей ставки без подписи рядом с текущей ценой,
+   * а базы у них разные: в `your.last_bet` контракт кладёт сумму без НДС, в
+   * `price.current` — с НДС. У лидирующего участника это одна и та же ставка,
+   * показанная двумя разными числами.
+   */
+  ownLastBetWithVat: boolean | null
 
   stopTime: string | null
   canSetBet: boolean
@@ -173,6 +183,7 @@ export function toAuctionListItemVm(dto: AuctionListItemDto): AuctionListItemVm 
 
     hasOwnBet,
     ownLastBet: your?.last_bet ?? null,
+    ownLastBetWithVat: trading?.is_last_bet_with_vat ?? null,
 
     stopTime: emptyToNull(trading?.stop_time),
     canSetBet,

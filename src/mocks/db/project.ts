@@ -279,7 +279,9 @@ export function toListItem(record: AuctionRecord): ApiListItem {
       red_bet_no_vat: false,
       // В `last_bet` уходит сумма без НДС, значит флаг обязан говорить именно это:
       // иначе интерфейс подпишет цену не той базой, опираясь на поле контракта.
-      is_last_bet_with_vat: false,
+      // Когда своей ставки нет, описывать нечего — поле не отправляется вовсе
+      // (в списке контракт объявляет его необязательным, но не nullable).
+      ...(own === null ? {} : { is_last_bet_with_vat: false }),
     },
     payment: {
       form: record.payment.form,

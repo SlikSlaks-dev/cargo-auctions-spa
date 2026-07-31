@@ -8,6 +8,7 @@ import {
   formatText,
   formatVolume,
   formatWeight,
+  NBSP,
 } from '@/shared/lib/format'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -109,7 +110,19 @@ export function AuctionCard({ item, step = null }: AuctionCardProps) {
 
         <div className="relative flex items-center gap-2">
           {item.hasOwnBet === true && (
-            <Badge tone="info">Моя ставка {formatMoney(item.ownLastBet, item.currencyCode)}</Badge>
+            <Badge tone="info">
+              Моя ставка {formatMoney(item.ownLastBet, item.currencyCode)}
+              {/*
+                База НДС подписывается по `is_last_bet_with_vat`, как и на детальной.
+                Без подписи карточка ставит рядом две суммы в разных базах — текущую
+                цену с НДС и свою ставку без него, — и у лидирующего участника это
+                одна и та же ставка, напечатанная дважды разными числами.
+                Если поле не пришло, база неизвестна и подпись не ставится: угадывать
+                её у суммы денег нельзя.
+              */}
+              {item.ownLastBetWithVat !== null &&
+                `${NBSP}${item.ownLastBetWithVat ? 'с' : 'без'}${NBSP}НДС`}
+            </Badge>
           )}
           {item.hasOwnBet === null && <Badge tone="neutral">Ставка неизвестна</Badge>}
 

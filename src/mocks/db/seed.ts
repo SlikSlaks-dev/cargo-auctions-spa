@@ -1,9 +1,9 @@
+import { CITIES, type City } from '@/shared/config/cities'
 import type { AuctionStatus, AuctionType } from '@/shared/contract/enums'
 
 import { CURRENT_USER, SEED, VAT_RATE } from '../config'
 import { createRandom, type Random } from '../lib/random'
 
-import { CITIES, type City } from './cities'
 import type { ApiRoutePoint, AuctionRecord, BetRecord, Participant } from './model'
 
 /**

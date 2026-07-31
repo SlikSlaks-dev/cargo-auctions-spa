@@ -1,9 +1,13 @@
 /**
- * Мок-справочник городов.
+ * Справочник городов.
  *
  * Задание требует, чтобы фильтры `load_city` и `unload_city` выбирались «из мок-словаря
  * городов», но в контракте такого словаря нет — нет ни эндпоинта, ни схемы. Значит его
  * приходится придумать целиком, и это осознанная выдумка, а не догадка о контракте.
+ *
+ * Лежит в `shared`, хотя выглядит как часть моков: из него и seed собирает маршруты,
+ * и панель фильтров строит список для выбора. Держать его в `src/mocks` было нельзя —
+ * моки видны только сами себе, и слой продукта не имеет права в них заглядывать.
  *
  * `gcId` — идентификатор из фильтров `load_gc_id` / `unload_gc_id`. Контракт допускает
  * фильтрацию и по названию, и по идентификатору, но не описывает, как они соотносятся,
@@ -84,13 +88,14 @@ export const CITIES: readonly City[] = [
   },
 ]
 
-const BY_GC_ID = new Map(CITIES.map((city) => [city.gcId, city]))
+const BY_NAME = new Map(CITIES.map((city) => [city.name.toLowerCase(), city]))
 
-export function findCityByGcId(gcId: number): City | undefined {
-  return BY_GC_ID.get(gcId)
-}
-
-/** Поиск по названию — регистронезависимый и по вхождению, как ведут себя реальные фильтры. */
-export function matchesCityName(city: City, query: string): boolean {
-  return city.name.toLowerCase().includes(query.trim().toLowerCase())
+/**
+ * Поиск по точному названию. Нужен билдеру запроса: в адресе хранится название,
+ * а контракту вместе с ним отправляется идентификатор — если город в справочнике есть.
+ * Название из чужой ссылки может в справочник и не попасть, поэтому результат
+ * необязателен, а не гарантирован.
+ */
+export function findCityByName(name: string): City | undefined {
+  return BY_NAME.get(name.trim().toLowerCase())
 }

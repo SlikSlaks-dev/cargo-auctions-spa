@@ -39,10 +39,11 @@ describe('каркас приложения', () => {
   it('с корневого адреса перенаправляет на список и показывает аукционы из мока', async () => {
     render(<App />)
 
-    // Заголовок появляется после ответа мока — до этого висит skeleton.
+    // Заголовок и панель фильтров рисуются сразу, поэтому ждать нужно сам список:
+    // до ответа мока на его месте skeleton.
     expect(await screen.findByRole('heading', { name: 'Аукционы' })).toBeInTheDocument()
 
-    const list = screen.getByRole('list')
+    const list = await screen.findByRole('list')
     const items = within(list).getAllByRole('listitem')
     expect(items.length).toBeGreaterThan(0)
 
@@ -54,9 +55,7 @@ describe('каркас приложения', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    await screen.findByRole('heading', { name: 'Аукционы' })
-
-    const list = screen.getByRole('list')
+    const list = await screen.findByRole('list')
     const firstLink = within(list).getAllByRole('link')[0]
     expect(firstLink).toBeDefined()
 

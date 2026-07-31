@@ -1,15 +1,26 @@
+import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
+import { useMemo } from 'react'
 
-import { Button } from '@/shared/ui/button'
+import { auctionDetailQuery } from '@/entities/auction/api/auction-queries'
+import { toAuctionDetailVm } from '@/entities/auction/model/auction-detail.vm'
+import { PlaceBetForm } from '@/features/place-bet/ui/place-bet-form'
+import type { BetBounds } from '@/shared/contract/bet-rules'
+import { formatMoney } from '@/shared/lib/format'
+import { Modal } from '@/shared/ui/modal'
+import { Skeleton } from '@/shared/ui/skeleton'
+import { StateMessage } from '@/shared/ui/state-message'
 
 /**
  * Режим установки ставки.
  *
  * Открывается вложенным маршрутом `/auctions/$auctionUuid/bet`, а не состоянием
  * компонента: задание требует, чтобы режим открывался по ссылке. Побочная выгода —
- * кнопка «назад» закрывает форму, а адрес можно переслать.
+ * кнопка «назад» закрывает окно, а адрес можно переслать.
  *
- * Сама форма с валидацией по правилам ставки появляется отдельным этапом.
+ * Границы цены берутся из той же детальной, что уже открыта под окном: отдельного
+ * эндпоинта «правила ставки» контракт не даёт, а запрос из кеша здесь мгновенный.
+ * Прямой заход по ссылке загрузит детальную сам — окно тогда покажет skeleton.
  */
 
 const route = getRouteApi('/auctions/$auctionUuid/bet')
@@ -18,25 +29,73 @@ export function PlaceBetPage() {
   const { auctionUuid } = route.useParams()
   const navigate = useNavigate()
 
+  const { data, isPending, isError, error } = useQuery(auctionDetailQuery(auctionUuid))
+  const auction = useMemo(() => (data === undefined ? null : toAuctionDetailVm(data)), [data])
+
+  const close = () => {
+    void navigate({ to: '/auctions/$auctionUuid', params: { auctionUuid } })
+  }
+
+  const bounds: BetBounds | null = useMemo(
+    () =>
+      auction === null
+        ? null
+        : {
+            aucType: auction.aucType,
+            current: auction.price.current,
+            available: auction.price.available,
+            min: auction.price.min,
+            max: auction.price.max,
+            step: auction.price.step,
+          },
+    [auction],
+  )
+
   return (
-    <section
-      aria-label="Установка ставки"
-      className="rounded-lg border border-slate-200 bg-white p-4"
-    >
-      <h2 className="font-medium">Ставка по аукциону</h2>
-      <p className="mt-1 text-sm text-slate-600">
-        Форма с валидацией подключается следующим этапом. Идентификатор: {auctionUuid}
-      </p>
-      <Button
-        variant="secondary"
-        size="sm"
-        className="mt-3"
-        onClick={() => {
-          void navigate({ to: '/auctions/$auctionUuid', params: { auctionUuid } })
-        }}
-      >
-        Закрыть
-      </Button>
-    </section>
+    <Modal title="Ставка по аукциону" onClose={close}>
+      {isPending ? (
+        <div className="space-y-3" aria-busy="true" aria-label="Загрузка условий ставки">
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-40" />
+        </div>
+      ) : isError ? (
+        <StateMessage
+          tone="danger"
+          title="Не удалось загрузить условия ставки"
+          description={error.message}
+          className="border-0 py-6"
+        />
+      ) : auction === null || bounds === null ? null : !auction.restrictions.canSetBet ? (
+        // Объясняющий текст, а не пустая форма: причину сервер не сообщает,
+        // но показывать поле, которое всё равно не примет ставку, нечестно.
+        <StateMessage
+          title="Ставки по этому аукциону закрыты"
+          description="Организатор не принимает ставки: торги завершены или доступ к ним ограничен."
+          className="border-0 py-6"
+        />
+      ) : (
+        <div className="space-y-4">
+          <dl className="grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <dt className="text-xs text-slate-500">Текущая цена</dt>
+              <dd className="tabular font-medium">
+                {formatMoney(auction.price.current, auction.payment.currencyCode)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-slate-500">Тип аукциона</dt>
+              <dd>{auction.aucTypeLabel}</dd>
+            </div>
+          </dl>
+
+          <PlaceBetForm
+            auctionUuid={auctionUuid}
+            bounds={bounds}
+            currencyCode={auction.payment.currencyCode}
+            onSuccess={close}
+          />
+        </div>
+      )}
+    </Modal>
   )
 }

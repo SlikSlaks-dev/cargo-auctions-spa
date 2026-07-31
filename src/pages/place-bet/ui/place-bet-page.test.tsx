@@ -1,0 +1,172 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+
+import { App } from '@/app/app'
+import { queryClient } from '@/app/runtime'
+import { SCENARIO } from '@/mocks/db/seed'
+import { findRecord, resetStore } from '@/mocks/db/store'
+import { server } from '@/mocks/server'
+import { useToastStore } from '@/shared/lib/toast-store'
+
+/**
+ * Полный путь ставки: форма → `POST` → мок меняет состояние → инвалидация кеша →
+ * обновлённые цифры на экране.
+ *
+ * Второй интеграционный тест из плана. Правило допустимой цены закрыто юнит-тестами
+ * схемы; здесь проверяется то, что тестами схемы не проверить — что мутация,
+ * инвалидация и обновление трёх экранов действительно связаны.
+ */
+
+beforeAll(() => {
+  server.listen({ onUnhandledRequest: 'error' })
+})
+
+afterEach(() => {
+  server.resetHandlers()
+  resetStore()
+  queryClient.clear()
+  useToastStore.getState().clear()
+  window.history.pushState({}, '', '/')
+})
+
+afterAll(() => {
+  server.close()
+})
+
+function openBetForm(uuid: string) {
+  window.history.pushState({}, '', `/auctions/${uuid}/bet`)
+  render(<App />)
+}
+
+function priceField() {
+  return screen.getByLabelText(/Ваша цена/u)
+}
+
+describe('установка ставки', () => {
+  it('режим открывается по прямой ссылке', async () => {
+    // Требование задания: режим ставки шарится ссылкой, а не живёт в состоянии.
+    openBetForm(SCENARIO.upUserLeading)
+
+    expect(await screen.findByRole('dialog', { name: 'Ставка по аукциону' })).toBeInTheDocument()
+    expect(priceField()).toBeInTheDocument()
+  })
+
+  it('поле предзаполнено ближайшей допустимой ценой', async () => {
+    openBetForm(SCENARIO.upUserLeading)
+
+    const record = findRecord(SCENARIO.upUserLeading)
+    const expected = (record?.price.current ?? 0) + (record?.price.step ?? 0)
+
+    await waitFor(() => {
+      expect(priceField()).toHaveValue(expected)
+    })
+  })
+
+  it('принятая ставка обновляет цену на детальной и показывает тост', async () => {
+    const user = userEvent.setup()
+    openBetForm(SCENARIO.upUserLeading)
+
+    const record = findRecord(SCENARIO.upUserLeading)
+    const next = (record?.price.current ?? 0) + (record?.price.step ?? 0) * 2
+
+    await waitFor(() => {
+      expect(priceField()).toBeEnabled()
+    })
+    await user.clear(priceField())
+    await user.type(priceField(), String(next))
+    await user.click(screen.getByRole('button', { name: 'Подтвердить ставку' }))
+
+    // Успех закрывает окно и сообщает тостом.
+    expect(await screen.findByText('Ставка принята')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    // Инвалидация: детальная перезапрашивается и показывает новую цену.
+    const trading = await screen.findByRole('heading', { name: 'Торги' })
+    const block = trading.closest('section')
+    await waitFor(() => {
+      expect(within(block!).getByText(/Текущая цена/u)).toBeInTheDocument()
+    })
+    await waitFor(() => {
+      expect(block!.textContent.replace(/\s/gu, '')).toContain(String(next))
+    })
+
+    // И состояние мока действительно изменилось, а не только экран.
+    expect(findRecord(SCENARIO.upUserLeading)?.price.current).toBe(next)
+  })
+
+  it('ставка в неверную сторону не уходит на сервер — форма сообщает сама', async () => {
+    const user = userEvent.setup()
+    openBetForm(SCENARIO.upUserLeading)
+
+    const record = findRecord(SCENARIO.upUserLeading)
+    const priceBefore = record?.price.current
+    // Цена внутри min/max, но ниже текущей: проверяется именно направление торгов,
+    // а не границы — иначе сработало бы более раннее правило «ниже минимума».
+    const tooLow = (priceBefore ?? 0) - (record?.price.step ?? 0)
+
+    await waitFor(() => {
+      expect(priceField()).toBeEnabled()
+    })
+    await user.clear(priceField())
+    await user.type(priceField(), String(tooLow))
+    await user.click(screen.getByRole('button', { name: 'Подтвердить ставку' }))
+
+    expect(await screen.findByText(/выше текущей цены на шаг/u)).toBeInTheDocument()
+    expect(findRecord(SCENARIO.upUserLeading)?.price.current).toBe(priceBefore)
+  })
+
+  it('422 сервера раскладывается по полям формы', async () => {
+    // Клиентская проверка — догадка о правиле, которого в контракте нет. Если сервер
+    // не согласен, пользователь обязан увидеть формулировку сервера, а не свою.
+    server.use(
+      http.post('*/api/v1/auctions/:auctionUuid/bets', () =>
+        HttpResponse.json(
+          {
+            code: 'validation_failed',
+            title: 'Ошибка валидации',
+            message: 'Проверьте правильность заполнения полей',
+            trace_id: 'test-422',
+            errors: [{ field: 'price', message: 'Цена уже перебита другим участником' }],
+          },
+          { status: 422 },
+        ),
+      ),
+    )
+
+    const user = userEvent.setup()
+    openBetForm(SCENARIO.upUserLeading)
+
+    await waitFor(() => {
+      expect(priceField()).toBeEnabled()
+    })
+    await user.click(screen.getByRole('button', { name: 'Подтвердить ставку' }))
+
+    expect(await screen.findByText('Цена уже перебита другим участником')).toBeInTheDocument()
+    // Окно остаётся открытым: значение не потеряно, повтор возможен.
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('закрытые ставки объясняются текстом, а не пустой формой', async () => {
+    openBetForm(SCENARIO.betsForbidden)
+
+    expect(await screen.findByText('Ставки по этому аукциону закрыты')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Ваша цена/u)).not.toBeInTheDocument()
+  })
+
+  it('Esc закрывает окно и возвращает на детальную', async () => {
+    const user = userEvent.setup()
+    openBetForm(SCENARIO.upUserLeading)
+
+    await screen.findByRole('dialog', { name: 'Ставка по аукциону' })
+    await user.keyboard('{Escape}')
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe(`/auctions/${SCENARIO.upUserLeading}`)
+    })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})

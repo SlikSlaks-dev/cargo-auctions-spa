@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { getRouteApi, useNavigate } from '@tanstack/react-router'
+import { getRouteApi, useNavigate, useRouter } from '@tanstack/react-router'
 import { useMemo } from 'react'
 
 import { auctionDetailQuery } from '@/entities/auction/api/auction-queries'
@@ -28,12 +28,28 @@ const route = getRouteApi('/auctions/$auctionUuid/bet')
 export function PlaceBetPage() {
   const { auctionUuid } = route.useParams()
   const navigate = useNavigate()
+  const router = useRouter()
 
   const { data, isPending, isError, error } = useQuery(auctionDetailQuery(auctionUuid))
   const auction = useMemo(() => (data === undefined ? null : toAuctionDetailVm(data)), [data])
 
+  /**
+   * Закрытие — шаг назад по истории, а не переход по адресу.
+   *
+   * Переход добавлял бы в историю ещё одну запись, и цепочка становилась
+   * «список → детальная → ставка → детальная». Кнопка «назад» после успешной
+   * ставки открывала форму заново, и «← К списку» на детальной — она тоже ходит
+   * через историю — приводила туда же вместо списка.
+   *
+   * Если истории нет, окно открыли по прямой ссылке: тогда переход с заменой
+   * записи, чтобы «назад» не возвращал в только что закрытую форму.
+   */
   const close = () => {
-    void navigate({ to: '/auctions/$auctionUuid', params: { auctionUuid } })
+    if (router.history.canGoBack()) {
+      router.history.back()
+      return
+    }
+    void navigate({ to: '/auctions/$auctionUuid', params: { auctionUuid }, replace: true })
   }
 
   const bounds: BetBounds | null = useMemo(

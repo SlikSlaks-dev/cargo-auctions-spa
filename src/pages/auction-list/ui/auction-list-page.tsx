@@ -1,138 +1,179 @@
-import { useQuery } from '@tanstack/react-query'
-import { getRouteApi, Link } from '@tanstack/react-router'
+import { useQueries, useQuery } from '@tanstack/react-query'
+import { getRouteApi } from '@tanstack/react-router'
+import { useMemo } from 'react'
 
-import { auctionListQuery } from '@/entities/auction/api/auction-queries'
-import { ApiError } from '@/shared/api/http'
-import { formatMoney, formatText } from '@/shared/lib/format'
+import { auctionDetailQuery, auctionListQuery } from '@/entities/auction/api/auction-queries'
+import { toAuctionListItemVm } from '@/entities/auction/model/auction-list.vm'
+import { AuctionCard } from '@/entities/auction/ui/auction-card'
+import { AuctionCardSkeleton } from '@/entities/auction/ui/auction-card-skeleton'
+import { ApiError, ContractError } from '@/shared/api/http'
 import { Button } from '@/shared/ui/button'
-import { Skeleton } from '@/shared/ui/skeleton'
 import { StateMessage } from '@/shared/ui/state-message'
 
 import { resolveListSearch } from '../model/search-params'
 
-/**
- * Список аукционов.
- *
- * На этом этапе страница подтверждает, что цепочка собрана целиком: адрес → разбор
- * search-параметров → запрос → HTTP-клиент → перехват MSW → стор → проекция → разбор
- * ответа схемой → отрисовка. Карточка со всеми полями и панель фильтров появляются
- * следующими этапами.
- */
-
 const route = getRouteApi('/auctions')
 
+/** Сколько скелетов показывать: примерно экран на типичной высоте. */
+const SKELETON_COUNT = 6
+
 export function AuctionListPage() {
-  const { page, perPage } = resolveListSearch(route.useSearch())
+  const search = route.useSearch()
+  const { page, perPage } = resolveListSearch(search)
   const navigate = route.useNavigate()
 
-  const { data, isPending, isError, error, refetch, isFetching } = useQuery(
-    auctionListQuery({ page, per_page: perPage }),
+  const listQuery = useQuery(auctionListQuery({ page, per_page: perPage }))
+
+  const items = useMemo(
+    () => (listQuery.data?.data ?? []).map(toAuctionListItemVm),
+    [listQuery.data],
   )
 
-  if (isPending) {
+  /**
+   * Шаг ставки в `AuctionListItem` отсутствует — он есть только в детальной. Здесь
+   * читается кеш, прогретый префетчем при наведении: `enabled: false` означает
+   * «ничего не запрашивать, только подписаться на кеш». Подписка нужна ради
+   * реактивности — иначе шаг появлялся бы лишь при следующей случайной перерисовке.
+   *
+   * Дёргать детальную для каждой карточки специально было бы двадцатью лишними
+   * запросами ради одного числа, поэтому шаг показывается только там, где данные
+   * уже есть. На мобильном наведения не существует, значит шага там не будет никогда,
+   * и это честнее мигающего поля.
+   */
+  const stepByUuid = useQueries({
+    queries: items.map((item) => ({ ...auctionDetailQuery(item.auctionUuid), enabled: false })),
+    combine: (results) => {
+      const steps = new Map<string, number | null>()
+      results.forEach((result, index) => {
+        const uuid = items[index]?.auctionUuid
+        if (uuid !== undefined) steps.set(uuid, result.data?.trading.price?.step ?? null)
+      })
+      return steps
+    },
+  })
+
+  if (listQuery.isPending) {
     return (
-      <div className="space-y-3">
-        <Skeleton className="h-7 w-56" />
-        {Array.from({ length: 6 }, (_, index) => (
-          <Skeleton key={index} className="h-20 w-full" />
-        ))}
+      <div className="space-y-4" aria-busy="true" aria-label="Загрузка списка аукционов">
+        <div className="h-7 w-40 animate-pulse rounded bg-slate-200" />
+        <div className="space-y-3">
+          {Array.from({ length: SKELETON_COUNT }, (_, index) => (
+            <AuctionCardSkeleton key={index} />
+          ))}
+        </div>
       </div>
     )
   }
 
-  if (isError) {
-    const isUnavailable = error instanceof ApiError && error.status === 503
+  if (listQuery.isError) {
+    const { error } = listQuery
+    const unavailable = error instanceof ApiError && error.status === 503
+    const brokenContract = error instanceof ContractError
+
     return (
       <StateMessage
         tone="danger"
-        title={isUnavailable ? 'Сервис временно недоступен' : 'Не удалось загрузить список'}
-        description={error.message}
+        title={
+          unavailable
+            ? 'Сервис временно недоступен'
+            : brokenContract
+              ? 'Ответ сервиса не соответствует контракту'
+              : 'Не удалось загрузить список'
+        }
+        description={
+          brokenContract
+            ? 'Данные пришли в неожиданном формате. Повтор запроса не поможет — нужна проверка на стороне сервиса.'
+            : error.message
+        }
         action={
-          <Button
-            variant="secondary"
-            onClick={() => {
-              void refetch()
-            }}
-          >
-            Повторить
-          </Button>
+          brokenContract ? undefined : (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                void listQuery.refetch()
+              }}
+            >
+              Повторить
+            </Button>
+          )
         }
       />
     )
   }
 
-  const items = data.data ?? []
-  const meta = data.meta
+  const meta = listQuery.data.meta
+  const lastPage = meta?.last_page ?? 1
 
   if (items.length === 0) {
     return (
       <StateMessage
         title="Аукционы не найдены"
-        description="По заданным условиям ничего нет. Попробуйте изменить параметры поиска."
+        description={
+          page > 1
+            ? 'На этой странице ничего нет — возможно, список стал короче.'
+            : 'По заданным условиям ничего не нашлось.'
+        }
+        action={
+          page > 1 ? (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                void navigate({ search: (prev) => ({ ...prev, page: 1 }) })
+              }}
+            >
+              На первую страницу
+            </Button>
+          ) : undefined
+        }
       />
     )
   }
 
-  const lastPage = meta?.last_page ?? 1
-
   return (
     <div className="space-y-4">
-      <div className="flex items-baseline justify-between gap-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-xl font-semibold tracking-tight">Аукционы</h1>
-        <p className="tabular text-sm text-slate-500">
+        <p className="tabular text-sm text-slate-500" aria-live="polite">
           {meta?.from}–{meta?.to} из {meta?.total}
-          {isFetching ? ' · обновление…' : ''}
+          {listQuery.isFetching && ' · обновление…'}
         </p>
       </div>
 
-      <ul className="space-y-2">
+      <ul className="space-y-3">
         {items.map((item) => (
-          <li
-            key={item.main?.order_uid}
-            className="rounded-lg border border-slate-200 bg-white p-4 transition-shadow hover:shadow-sm"
-          >
-            <Link
-              to="/auctions/$auctionUuid"
-              params={{ auctionUuid: item.main?.order_uid ?? '' }}
-              className="flex flex-wrap items-baseline justify-between gap-2"
-            >
-              <span className="font-medium">{formatText(item.main?.cargo_num)}</span>
-              <span className="text-sm text-slate-600">
-                {formatText(item.route?.load?.city)} → {formatText(item.route?.unload?.city)}
-              </span>
-              <span className="tabular font-semibold">
-                {formatMoney(item.trading?.price?.current)}
-              </span>
-            </Link>
+          <li key={item.auctionUuid}>
+            <AuctionCard item={item} step={stepByUuid.get(item.auctionUuid) ?? null} />
           </li>
         ))}
       </ul>
 
-      <div className="flex items-center justify-center gap-3">
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={page <= 1}
-          onClick={() => {
-            void navigate({ search: (prev) => ({ ...prev, page: page - 1 }) })
-          }}
-        >
-          Назад
-        </Button>
-        <span className="tabular text-sm text-slate-600">
-          {page} / {lastPage}
-        </span>
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={page >= lastPage}
-          onClick={() => {
-            void navigate({ search: (prev) => ({ ...prev, page: page + 1 }) })
-          }}
-        >
-          Вперёд
-        </Button>
-      </div>
+      {lastPage > 1 && (
+        <nav className="flex items-center justify-center gap-3" aria-label="Страницы списка">
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={page <= 1}
+            onClick={() => {
+              void navigate({ search: (prev) => ({ ...prev, page: page - 1 }) })
+            }}
+          >
+            Назад
+          </Button>
+          <span className="tabular text-sm text-slate-600">
+            {page} / {lastPage}
+          </span>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={page >= lastPage}
+            onClick={() => {
+              void navigate({ search: (prev) => ({ ...prev, page: page + 1 }) })
+            }}
+          >
+            Вперёд
+          </Button>
+        </nav>
+      )}
     </div>
   )
 }

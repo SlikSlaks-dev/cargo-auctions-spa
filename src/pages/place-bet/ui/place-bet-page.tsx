@@ -8,6 +8,7 @@ import { PlaceBetForm } from '@/features/place-bet/ui/place-bet-form'
 import type { BetBounds } from '@/shared/contract/bet-rules'
 import { formatMoney } from '@/shared/lib/format'
 import { Modal } from '@/shared/ui/modal'
+import { QueryError } from '@/shared/ui/query-error'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { StateMessage } from '@/shared/ui/state-message'
 
@@ -30,7 +31,7 @@ export function PlaceBetPage() {
   const navigate = useNavigate()
   const router = useRouter()
 
-  const { data, isPending, isError, error } = useQuery(auctionDetailQuery(auctionUuid))
+  const { data, isPending, isError, error, refetch } = useQuery(auctionDetailQuery(auctionUuid))
   const auction = useMemo(() => (data === undefined ? null : toAuctionDetailVm(data)), [data])
 
   /**
@@ -75,11 +76,18 @@ export function PlaceBetPage() {
           <Skeleton className="h-10 w-40" />
         </div>
       ) : isError ? (
-        <StateMessage
-          tone="danger"
-          title="Не удалось загрузить условия ставки"
-          description={error.message}
+        // Тот же разбор ошибки, что и на остальных экранах: окно открывается по прямой
+        // ссылке, значит все состояния детальной доходят и сюда. Своя формулировка
+        // означала бы, что 401 внутри окна выглядит сетевым сбоем, хотя страница
+        // под ним честно пишет «Требуется вход».
+        <QueryError
+          error={error}
+          subject="условия ставки"
+          notFoundTitle="Аукцион не найден"
           className="border-0 py-6"
+          onRetry={() => {
+            void refetch()
+          }}
         />
       ) : auction === null || bounds === null ? null : !auction.restrictions.canSetBet ? (
         // Объясняющий текст, а не пустая форма: причину сервер не сообщает,

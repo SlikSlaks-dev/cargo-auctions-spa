@@ -51,10 +51,16 @@ export function usePlaceBetMutation(auctionUuid: string) {
      * продолжала советовать «ближайшую допустимую» цену, которую сервер уже отвергает,
      * и пользователь застревал: правка поля возвращала ту же устаревшую подсказку,
      * а `refetchOnWindowFocus` выключен, так что сам по себе кеш не обновился бы.
+     *
+     * Перезапрос намеренно не ожидается. React Query дожидается `onError` до того, как
+     * переведёт мутацию в состояние ошибки, поэтому `await` держал бы кнопку в загрузке
+     * весь круг до сервера, а формулировку отказа — за ним же. Пользователю сообщение
+     * нужно сразу; границы цены нужны на шаг позже, когда он возьмётся править поле,
+     * и к тому моменту перезапрос успевает завершиться.
      */
-    onError: async (error) => {
+    onError: (error) => {
       if (error instanceof ApiError && error.isValidation) {
-        await queryClient.invalidateQueries({ queryKey: auctionKeys.detail(auctionUuid) })
+        void queryClient.invalidateQueries({ queryKey: auctionKeys.detail(auctionUuid) })
       }
     },
   })
